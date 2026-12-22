@@ -8,13 +8,13 @@ Use Python 3.12 in a virtual environment. From the repository root run
 
 ```sh
 python -m pip install -r requirements.txt
-python -m unittest -v test_app
+
 python -m streamlit run app.py
 ```
 
 ## Streamlit Community Cloud
 
-After pushing the app branch, select Keerthivardhan1507/Telecustomer-churn-prediction, the branch containing these changes, and app.py. Choose Python 3.12 in advanced settings. The app loads artifacts/churn.pkl, which includes preprocessing and the selected threshold. Only load trusted model files.
+After pushing the app branch, select Keerthivardhan1507/Telecustomer-churn-prediction, the branch containing these changes, and app.py. The app uses artifacts/churn.json for portable inference with no training libraries.
 
 ## Results on the saved test split
 
@@ -32,7 +32,7 @@ These results use the same historical split used to evaluate earlier models. Val
 
 ## Retrain
 
-Run `python -m src.pipeline.train_pipeline` from the repository root to replace artifacts/churn.pkl. Restart Streamlit after retraining. Update regression expectations if you change the data or modeling choices.
+For training and tests use Python 3.12 and install requirements-training.txt. Run `python -m src.pipeline.train_pipeline` from the repository root to replace artifacts/churn.pkl and artifacts/churn.json. Run `python -m unittest -v test_app` to verify score parity. Restart Streamlit after retraining. Update regression expectations if you change the data or modeling choices.
 
 The script uses five stratified folds of artifacts/train.csv to compare logistic regression with and without log(1 + tenure). Each fold fits its own scaling and encoding. The extra tenure term improved out-of-fold average precision from 64.46% to 66.18%. The script selects by average precision, then chooses the highest whole-percent cutoff achieving at least 66% out-of-fold churn recall. This floor is a design choice. The selected model uses 14 inputs, excluding customer ID, demographic fields and total charges. It fits the original class distribution without oversampling. The script evaluates artifacts/test.csv only after saving the selected model.
 

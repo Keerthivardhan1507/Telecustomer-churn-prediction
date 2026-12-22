@@ -1,14 +1,13 @@
-import pandas as pd
 import streamlit as st
 
-from src.pipeline.predict_pipeline import PredictPipeline
+from src.pipeline.scorer import ChurnScorer
 
 st.set_page_config(page_title="Telecom churn", page_icon="📶")
 
 
 @st.cache_resource
 def load_pipeline():
-    return PredictPipeline()
+    return ChurnScorer()
 
 
 pipeline = load_pipeline()
@@ -50,7 +49,7 @@ if (internet == "Fiber optic" and phone == "No") or (internet == phone == "No"):
     st.warning("Select a phone line for this plan or choose DSL for internet without a phone line.")
     st.stop()
 
-score = pipeline.churn_scores(pd.DataFrame([features]))[0]
+score = pipeline.score(features)
 with st.container(border=True):
     mode = st.radio("Outreach priority", ["Balanced", "Catch more churners", "Fewer false alarms"],
                     horizontal=True)

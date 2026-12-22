@@ -46,10 +46,25 @@ def select_model(data):
                     if np.mean(positive_scores >= p / 100) >= 0.66)
     return model.fit(data, y), threshold
 
+def export_weights(pipeline, threshold, folder):
+    import json
+
+    transform, classifier = pipeline.steps[0][1], pipeline.steps[1][1]
+    scaler = transform.named_transformers_["numbers"]
+    encoder = transform.named_transformers_["categories"]
+    weights = iter(classifier.coef_[0].tolist())
+    numbers = {key: [mean, scale, next(weights)]
+               for key, mean, scale in zip(NUMERIC, scaler.mean_, scaler.scale_)}
+    categories = {key: {value: next(weights) for value in values}
+                  for key, values in zip(CATEGORICAL, encoder.categories_)}
+    params = dict(threshold=threshold, intercept=float(classifier.intercept_[0]),
+                  numbers=numbers, categories=categories, log_tenure=next(weights, 0.0))
+    (folder / "churn.json").write_text(json.dumps(params, indent=2) + "\n", encoding="utf8")
+
 if __name__ == "__main__":
     folder = ROOT / "artifacts"
     pipeline, threshold = select_model(pd.read_csv(folder / "train.csv"))
-    print(pipeline, threshold)
+    export_weights(pipeline, threshold, folder)
     bundle = {"pipeline": pipeline, "threshold": threshold}
     with (folder / "churn.tmp").open("wb") as stream:
         pickle.dump(bundle, stream)

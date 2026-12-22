@@ -12,6 +12,15 @@ class ChurnTests(unittest.TestCase):
         data = pd.read_csv(ARTIFACTS / "test.csv")
         pipeline = PredictPipeline()
         predictions, _ = pipeline.predict(data.drop(columns=["Churn", "customerID"]))
+        from src.pipeline.scorer import ChurnScorer
+        import numpy as np
+
+        scorer = ChurnScorer()
+        self.assertEqual(scorer.threshold, pipeline.threshold)
+        np.testing.assert_allclose(
+            [scorer.score(row) for row in data.to_dict("records")],
+            pipeline.churn_scores(data), atol=1e-12, rtol=0,
+        )
         matrix = confusion_matrix(data.Churn.eq("Yes"), predictions)
         self.assertEqual(matrix.tolist(), [[871, 165], [108, 265]])
 
