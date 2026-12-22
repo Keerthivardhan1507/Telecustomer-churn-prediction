@@ -13,7 +13,7 @@ class ChurnTests(unittest.TestCase):
         pipeline = PredictPipeline()
         predictions, _ = pipeline.predict(data.drop(columns=["Churn", "customerID"]))
         matrix = confusion_matrix(data.Churn.eq("Yes"), predictions)
-        self.assertEqual(matrix.tolist(), [[867, 169], [116, 257]])
+        self.assertEqual(matrix.tolist(), [[871, 165], [108, 265]])
 
     def test_app(self):
         app = AppTest.from_file("app.py", default_timeout=60).run()

@@ -66,4 +66,3 @@ class CustomData:
 
     def get_data_as_data_frame(self):
         return pd.DataFrame([vars(self)])
-

@@ -1,13 +1,14 @@
 from pathlib import Path
 
 import pickle
+import numpy as np
 import pandas as pd
 from sklearn.compose import ColumnTransformer
 from sklearn.linear_model import LogisticRegression
-from sklearn.metrics import accuracy_score, precision_score, recall_score
+from sklearn.metrics import average_precision_score, confusion_matrix
 from sklearn.model_selection import StratifiedKFold, cross_val_predict
 from sklearn.pipeline import make_pipeline
-from sklearn.preprocessing import OneHotEncoder, StandardScaler
+from sklearn.preprocessing import FunctionTransformer, OneHotEncoder, StandardScaler
 
 ROOT = Path(__file__).resolve().parents[2]
 NUMERIC = ["tenure", "MonthlyCharges"]
@@ -16,35 +17,34 @@ CATEGORICAL = ["Contract", "InternetService", "OnlineSecurity", "TechSupport",
                "OnlineBackup", "DeviceProtection", "StreamingTV", "StreamingMovies"]
 
 
-def candidate(columns, strength):
+def candidate(log_tenure):
     transform = ColumnTransformer([
         ("numbers", StandardScaler(), NUMERIC),
-        ("categories", OneHotEncoder(handle_unknown="ignore"), columns),
+        ("categories", OneHotEncoder(handle_unknown="ignore"), CATEGORICAL),
     ])
-    return make_pipeline(transform, LogisticRegression(C=strength, max_iter=1000))
+    if log_tenure:
+        transform.transformers.append(("early_months", FunctionTransformer(np.log1p), ["tenure"]))
+    return make_pipeline(transform, LogisticRegression(C=0.1, max_iter=1000))
 
 
 def select_model(data):
     y = data.Churn.eq("Yes").astype(int)
     folds = StratifiedKFold(5, shuffle=True, random_state=42)
     best = None
-    for count in (6, 12):
-        for strength in (0.1, 1, 10):
-            model = candidate(CATEGORICAL[:count], strength)
-            scores = cross_val_predict(model, data, y, cv=folds, method="predict_proba")[:, 1]
-            for percent in range(20, 61):
-                labels = scores >= percent / 100
-                recall = recall_score(y, labels)
-                if recall < 0.65:
-                    continue
-                accuracy = accuracy_score(y, labels)
-                precision = precision_score(y, labels)
-                rank = (accuracy + precision, recall)
-                if best is None or rank > best[0]:
-                    best = rank, model, percent / 100, (accuracy, precision, recall)
-    print("CV accuracy, precision, recall", best[3])
-    return best[1].fit(data, y), best[2]
+    for log_tenure in (False, True):
+        model = candidate(log_tenure)
+        scores = cross_val_predict(model, data, y, cv=folds, method="predict_proba")[:, 1]
+        ap = average_precision_score(y, scores)
+        print("Log tenure:", log_tenure, "Out-of-fold average precision:", ap)
+        if best is None or ap > best[0]:
+            best = ap, model, scores
 
+    _, model, scores = best
+    # Use the highest whole-percent cutoff retaining at least 66% of churners.
+    positive_scores = scores[y == 1]
+    threshold = max(p / 100 for p in range(101)
+                    if np.mean(positive_scores >= p / 100) >= 0.66)
+    return model.fit(data, y), threshold
 
 if __name__ == "__main__":
     folder = ROOT / "artifacts"
@@ -56,6 +56,6 @@ if __name__ == "__main__":
     (folder / "churn.tmp").replace(folder / "churn.pkl")
     test = pd.read_csv(folder / "test.csv")
     scores = pipeline.predict_proba(test)[:, 1]
-    from sklearn.metrics import confusion_matrix
+
     for cutoff in (threshold, 0.30, 0.50):
         print(cutoff, confusion_matrix(test.Churn.eq("Yes"), scores >= cutoff))
