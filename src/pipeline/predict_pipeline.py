@@ -1,43 +1,26 @@
+import pickle
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
-
-from src.utils import load_object
 
 ARTIFACTS = Path(__file__).resolve().parents[2] / "artifacts"
 
 
 class PredictPipeline:
     def __init__(self):
-        self.model = load_object(ARTIFACTS / "model.pkl")
-        self.preprocessor = load_object(ARTIFACTS / "preprocessor.pkl")
+        with (ARTIFACTS / "churn.pkl").open("rb") as stream:
+            bundle = pickle.load(stream)
+        self.model = bundle["pipeline"]
+        self.threshold = bundle["threshold"]
 
     def churn_scores(self, features):
-        features = features.copy()
-        features["TotalCharges"] = pd.to_numeric(features["TotalCharges"], errors="coerce")
-        transformed = self.preprocessor.transform(features)
-        positive = list(self.model.classes_).index(1)
-        return self.model.predict_proba(transformed)[:, positive]
+        return self.model.predict_proba(features)[:, 1]
 
     def predict(self, features):
         scores = self.churn_scores(features)
-        return (scores > 0.5).astype(int), np.maximum(scores, 1 - scores)
-
-
-def customer_profile(contract, payment, internet, security, support):
-    # Only the absence of internet is selected for the other add-ons.
-    addon = "No"
-    if internet == "No":
-        security = support = addon = "No internet service"
-    return CustomData(
-        gender="Female", Partner="No", Dependents="No", PhoneService="Yes",
-        MultipleLines="No", InternetService=internet, OnlineSecurity=security,
-        OnlineBackup=addon, DeviceProtection=addon, TechSupport=support,
-        StreamingTV=addon, StreamingMovies=addon, Contract=contract,
-        PaperlessBilling="Yes", PaymentMethod=payment, tenure=0,
-        MonthlyCharges=0.0, TotalCharges=0.0,
-    ).get_data_as_data_frame()
+        labels = scores >= self.threshold
+        return labels.astype(int), np.where(labels, scores, 1 - scores)
 
 class CustomData:
     def __init__(
@@ -83,3 +66,4 @@ class CustomData:
 
     def get_data_as_data_frame(self):
         return pd.DataFrame([vars(self)])
+
