@@ -1,11 +1,6 @@
-pandas
-numpy
-seaborn
-matplotlib
-scikit-learn
-Flask
-dill
-catboost
-xgboost
-imbalanced-learn
--e .
+streamlit>=1.45,<2
+scikit-learn==1.3.2
+numpy==1.26.4
+pandas>=2.1,<3
+scipy==1.13.1
+dill==0.3.8

@@ -1,40 +1,26 @@
-import sys
-import os
-import pandas as pd
-from src.exception import CustomException
-from src.utils import load_object
+import pickle
+from pathlib import Path
+
 import numpy as np
+import pandas as pd
+
+ARTIFACTS = Path(__file__).resolve().parents[2] / "artifacts"
+
 
 class PredictPipeline:
     def __init__(self):
-        pass
+        with (ARTIFACTS / "churn.pkl").open("rb") as stream:
+            bundle = pickle.load(stream)
+        self.model = bundle["pipeline"]
+        self.threshold = bundle["threshold"]
+
+    def churn_scores(self, features):
+        return self.model.predict_proba(features)[:, 1]
 
     def predict(self, features):
-        try:
-            model_path = os.path.join('artifacts', 'model.pkl')
-            preprocessor_path = os.path.join('artifacts', 'preprocessor.pkl')
-            
-            print("Loading model and preprocessor objects")
-            model = load_object(file_path=model_path)
-            preprocessor = load_object(file_path=preprocessor_path)
-            
-            print("Transforming data")
-            data_scaled = preprocessor.transform(features)
-            
-            print("Making predictions")
-            # Use predict_proba to get confidence scores
-            probabilities = model.predict_proba(data_scaled)
-            
-            # Get the prediction (0 or 1) by finding the class with the highest probability
-            prediction = np.argmax(probabilities, axis=1)
-            
-            # Get the confidence score for the predicted class
-            confidence = np.max(probabilities, axis=1)
-
-            return prediction, confidence
-
-        except Exception as e:
-            raise CustomException(e, sys)
+        scores = self.churn_scores(features)
+        labels = scores >= self.threshold
+        return labels.astype(int), np.where(labels, scores, 1 - scores)
 
 class CustomData:
     def __init__(
@@ -79,29 +65,4 @@ class CustomData:
         self.TotalCharges = TotalCharges
 
     def get_data_as_data_frame(self):
-        try:
-            custom_data_input_dict = {
-                "gender": [self.gender],
-                "Partner": [self.Partner],
-                "Dependents": [self.Dependents],
-                "PhoneService": [self.PhoneService],
-                "MultipleLines": [self.MultipleLines],
-                "InternetService": [self.InternetService],
-                "OnlineSecurity": [self.OnlineSecurity],
-                "OnlineBackup": [self.OnlineBackup],
-                "DeviceProtection": [self.DeviceProtection],
-                "TechSupport": [self.TechSupport],
-                "StreamingTV": [self.StreamingTV],
-                "StreamingMovies": [self.StreamingMovies],
-                "Contract": [self.Contract],
-                "PaperlessBilling": [self.PaperlessBilling],
-                "PaymentMethod": [self.PaymentMethod],
-                "tenure": [self.tenure],
-                "MonthlyCharges": [self.MonthlyCharges],
-                "TotalCharges": [self.TotalCharges],
-            }
-
-            return pd.DataFrame(custom_data_input_dict)
-
-        except Exception as e:
-            raise CustomException(e, sys)
+        return pd.DataFrame([vars(self)])

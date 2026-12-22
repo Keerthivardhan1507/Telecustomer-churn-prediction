@@ -1,152 +1,39 @@
-## Customer Churn Prediction Project
+# Telecom customer churn
 
-**Project Overview**
+The Streamlit app scores a single telecom plan using the saved logistic regression pipeline. No retraining is required.
 
-This project focuses on predicting customer churn using machine learning techniques. The aim is to identify customers who are likely to discontinue a service, helping businesses take proactive retention actions.
+## Run locally
 
-The project follows a modular, pipeline-based architecture and includes a Flask web application for prediction.
+Use Python 3.12 in a virtual environment. From the repository root run
 
-## Project Structure
-```
-project/
-│
-├── artifacts/                     # Intermediate files & trained models
-│   ├── data.csv
-│   ├── train.csv
-│   ├── test.csv
-│   ├── model.pkl                  # Trained ML model
-│   └── preprocessor.pkl           # Data preprocessing pipeline
-│
-├── notebook/                      # Jupyter notebooks
-│   └── data/
-│       └── stud.csv               # Raw dataset
-│
-├── src/                           # Source code
-│   ├── components/                # Core ML pipeline scripts
-│   │   ├── data_ingestion.py
-│   │   ├── data_transformation.py
-│   │   └── model_trainer.py
-│   │
-│   ├── pipeline/                  # Training & prediction pipelines
-│   │   ├── train_pipeline.py
-│   │   └── predict_pipeline.py
-│   │
-│   ├── exception.py               # Custom exceptions
-│   ├── logger.py                  # Logging utility
-│   └── utils.py                   # Helper functions
-│
-├── templates/                     # HTML templates (Flask)
-│
-├── app.py                         # Flask application entry point
-├── requirements.txt               # Project dependencies
-├── setup.py                       # Package setup
-└── README.md
-```
-## Flow Chart (Project Pipeline)
-```
-flowchart TD
-    A[Start] --> B[Data Ingestion]
-    B --> C[Data Transformation]
-    C --> D[Model Training]
-    D --> E[Model Evaluation]
-    E --> F[Save Model & Artifacts]
-    F --> G[Prediction Pipeline]
-    G --> H[Churn Prediction Output]
+```sh
+python -m pip install -r requirements.txt
+python -m unittest -v test_app
+python -m streamlit run app.py
 ```
 
-## Workflow Explanation
-1. ## Data Ingestion
+## Streamlit Community Cloud
 
-- Loads the raw dataset
+After pushing the app branch, select Keerthivardhan1507/Telecustomer-churn-prediction, the branch containing these changes, and app.py. Choose Python 3.12 in advanced settings. The app loads artifacts/churn.pkl, which includes preprocessing and the selected threshold. Only load trusted model files.
 
-- Splits data into training and testing sets
+## Results on the saved test split
 
-- Saves processed files into the artifacts/ directory
+Of 1,409 customers, 373 churned. Precision measures how often a churn flag was correct. Recall measures how many churners were flagged.
 
-2. ## Data Transformation
+| Setting | Threshold | Accuracy | Precision | Recall | False alarms | Missed churners |
+|---|---:|---:|---:|---:|---:|---:|
+| Original gradient boosting | 50% | 73.8% | 50.3% | 80.4% | 296 | 73 |
+| Previous logistic regression | 39% | 79.8% | 60.3% | 68.9% | 169 | 116 |
+| Balanced (default) | 38% | 80.6% | 61.6% | 71.0% | 165 | 108 |
+| Catch more churners | 30% | 77.9% | 55.9% | 78.6% | 231 | 80 |
+| Fewer false alarms | 50% | 81.4% | 68.3% | 55.5% | 96 | 166 |
 
-- Handles missing values
+These results use the same historical split used to evaluate earlier models. Validate on fresh customers before making business decisions. Scores are estimates and calibration has not been independently validated.
 
-- Encodes categorical features
+## Retrain
 
-- Scales numerical features
+Run `python -m src.pipeline.train_pipeline` from the repository root to replace artifacts/churn.pkl. Restart Streamlit after retraining. Update regression expectations if you change the data or modeling choices.
 
-- Saves preprocessing pipeline as preprocessor.pkl
+The script uses five stratified folds of artifacts/train.csv to compare logistic regression with and without log(1 + tenure). Each fold fits its own scaling and encoding. The extra tenure term improved out-of-fold average precision from 64.46% to 66.18%. The script selects by average precision, then chooses the highest whole-percent cutoff achieving at least 66% out-of-fold churn recall. This floor is a design choice. The selected model uses 14 inputs, excluding customer ID, demographic fields and total charges. It fits the original class distribution without oversampling. The script evaluates artifacts/test.csv only after saving the selected model.
 
-3. ## Model Training
-
-- Trains a machine learning model
-
-- Evaluates model performance
-
-- Saves trained model as model.pkl
-
-4. ## Prediction Pipeline
-
-- Loads saved model and preprocessor
-
-- Generates churn predictions for new inputs
-
-- Integrated with Flask application
-
-## Installation & Setup
-1. Clone the repository
-```bash
-git clone https://github.com/Keerthivardhan1507/mlproject.git
-cd mlproject
-```
-
-2. Create & activate Conda environment
-```bash
-conda create -n myenv python=3.8 -y
-conda activate myenv
-```
-
-3. Install dependencies
-```bash
-pip install -r requirements.txt
-```
-## 🚀Usage
-
-1. **Train the Model**
-```bash
-python src/pipeline/train_pipeline.py
-```
-2. **Run Predictions (Pipeline)**
-```bash
-python src/pipeline/predict_pipeline.py
-```
-
-3. **Run Flask Application**
-```bash
-python app.py
-```
-
-
-Then open:
-
-http://127.0.0.1:5000/
-
-## Technologies Used
-
-- Python 3.8
-
-- Pandas, NumPy
-
-- Scikit-learn
-
-- CatBoost
-
-- Flask
-
-- Modular ML Pipeline Architecture
-
-## Future Enhancements
-
-- Docker deployment
-
-- CI/CD integration
-
-- Model monitoring & drift detection
-
-- Cloud deployment (AWS / Azure)
+The older modules under src/components and the separate model.pkl and preprocessor.pkl are retained for reference. requirements-training.txt includes additional packages for those legacy experiments.
