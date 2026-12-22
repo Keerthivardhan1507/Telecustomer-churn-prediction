@@ -1,152 +1,27 @@
-## Customer Churn Prediction Project
+# Telecom customer churn
 
-**Project Overview**
+The Streamlit app scores a single telecom plan using the saved gradient boosting classifier and preprocessing pipeline. No retraining is required.
 
-This project focuses on predicting customer churn using machine learning techniques. The aim is to identify customers who are likely to discontinue a service, helping businesses take proactive retention actions.
+## Run locally
 
-The project follows a modular, pipeline-based architecture and includes a Flask web application for prediction.
+Use Python 3.12 in a virtual environment. From the repository root run
 
-## Project Structure
-```
-project/
-│
-├── artifacts/                     # Intermediate files & trained models
-│   ├── data.csv
-│   ├── train.csv
-│   ├── test.csv
-│   ├── model.pkl                  # Trained ML model
-│   └── preprocessor.pkl           # Data preprocessing pipeline
-│
-├── notebook/                      # Jupyter notebooks
-│   └── data/
-│       └── stud.csv               # Raw dataset
-│
-├── src/                           # Source code
-│   ├── components/                # Core ML pipeline scripts
-│   │   ├── data_ingestion.py
-│   │   ├── data_transformation.py
-│   │   └── model_trainer.py
-│   │
-│   ├── pipeline/                  # Training & prediction pipelines
-│   │   ├── train_pipeline.py
-│   │   └── predict_pipeline.py
-│   │
-│   ├── exception.py               # Custom exceptions
-│   ├── logger.py                  # Logging utility
-│   └── utils.py                   # Helper functions
-│
-├── templates/                     # HTML templates (Flask)
-│
-├── app.py                         # Flask application entry point
-├── requirements.txt               # Project dependencies
-├── setup.py                       # Package setup
-└── README.md
-```
-## Flow Chart (Project Pipeline)
-```
-flowchart TD
-    A[Start] --> B[Data Ingestion]
-    B --> C[Data Transformation]
-    C --> D[Model Training]
-    D --> E[Model Evaluation]
-    E --> F[Save Model & Artifacts]
-    F --> G[Prediction Pipeline]
-    G --> H[Churn Prediction Output]
+```sh
+python -m pip install -r requirements.txt
+python -m unittest -v test_app
+python -m streamlit run app.py
 ```
 
-## Workflow Explanation
-1. ## Data Ingestion
+## Streamlit Community Cloud
 
-- Loads the raw dataset
+After pushing the app branch, select Keerthivardhan1507/Telecustomer-churn-prediction, the branch containing these changes, and app.py. Choose Python 3.12 in advanced settings. Keep artifacts/model.pkl and artifacts/preprocessor.pkl together. Only load trusted pickle files.
 
-- Splits data into training and testing sets
+## How to read the results
 
-- Saves processed files into the artifacts/ directory
+Scores above 50% predict churn. The training code uses SMOTE to rebalance classes. Treat scores as model outputs, not calibrated probabilities. The saved classifier correctly classified 1,040 of 1,409 rows in artifacts/test.csv (73.8%). Always predicting stay would correctly classify 1,036 (73.5%). The trainer uses this split to select the winner, so validate on fresh data before making retention decisions.
 
-2. ## Data Transformation
+The saved selector keeps ten indicators. Contract, payment method, internet service, online security and tech support determine all ten. For other add-ons only the absence of internet matters. The form fills unused fields to satisfy the original transformer. test_app.py compares the simplified form against full records across the saved test split and exercises the Streamlit controls.
 
-- Handles missing values
+## Optional training
 
-- Encodes categorical features
-
-- Scales numerical features
-
-- Saves preprocessing pipeline as preprocessor.pkl
-
-3. ## Model Training
-
-- Trains a machine learning model
-
-- Evaluates model performance
-
-- Saves trained model as model.pkl
-
-4. ## Prediction Pipeline
-
-- Loads saved model and preprocessor
-
-- Generates churn predictions for new inputs
-
-- Integrated with Flask application
-
-## Installation & Setup
-1. Clone the repository
-```bash
-git clone https://github.com/Keerthivardhan1507/mlproject.git
-cd mlproject
-```
-
-2. Create & activate Conda environment
-```bash
-conda create -n myenv python=3.8 -y
-conda activate myenv
-```
-
-3. Install dependencies
-```bash
-pip install -r requirements.txt
-```
-## 🚀Usage
-
-1. **Train the Model**
-```bash
-python src/pipeline/train_pipeline.py
-```
-2. **Run Predictions (Pipeline)**
-```bash
-python src/pipeline/predict_pipeline.py
-```
-
-3. **Run Flask Application**
-```bash
-python app.py
-```
-
-
-Then open:
-
-http://127.0.0.1:5000/
-
-## Technologies Used
-
-- Python 3.8
-
-- Pandas, NumPy
-
-- Scikit-learn
-
-- CatBoost
-
-- Flask
-
-- Modular ML Pipeline Architecture
-
-## Future Enhancements
-
-- Docker deployment
-
-- CI/CD integration
-
-- Model monitoring & drift detection
-
-- Cloud deployment (AWS / Azure)
+In a separate working copy install requirements-training.txt with pip and run `python -m src.components.data_ingestion` from the repository root. This runs a large grid search and overwrites the saved data, preprocessor and model. Keep the original pair backed up. After retraining, review selected features, update the form and regression expectations, and add any new classifier dependency to requirements.txt before deploying.

@@ -1,40 +1,43 @@
-import sys
-import os
-import pandas as pd
-from src.exception import CustomException
-from src.utils import load_object
+from pathlib import Path
+
 import numpy as np
+import pandas as pd
+
+from src.utils import load_object
+
+ARTIFACTS = Path(__file__).resolve().parents[2] / "artifacts"
+
 
 class PredictPipeline:
     def __init__(self):
-        pass
+        self.model = load_object(ARTIFACTS / "model.pkl")
+        self.preprocessor = load_object(ARTIFACTS / "preprocessor.pkl")
+
+    def churn_scores(self, features):
+        features = features.copy()
+        features["TotalCharges"] = pd.to_numeric(features["TotalCharges"], errors="coerce")
+        transformed = self.preprocessor.transform(features)
+        positive = list(self.model.classes_).index(1)
+        return self.model.predict_proba(transformed)[:, positive]
 
     def predict(self, features):
-        try:
-            model_path = os.path.join('artifacts', 'model.pkl')
-            preprocessor_path = os.path.join('artifacts', 'preprocessor.pkl')
-            
-            print("Loading model and preprocessor objects")
-            model = load_object(file_path=model_path)
-            preprocessor = load_object(file_path=preprocessor_path)
-            
-            print("Transforming data")
-            data_scaled = preprocessor.transform(features)
-            
-            print("Making predictions")
-            # Use predict_proba to get confidence scores
-            probabilities = model.predict_proba(data_scaled)
-            
-            # Get the prediction (0 or 1) by finding the class with the highest probability
-            prediction = np.argmax(probabilities, axis=1)
-            
-            # Get the confidence score for the predicted class
-            confidence = np.max(probabilities, axis=1)
+        scores = self.churn_scores(features)
+        return (scores > 0.5).astype(int), np.maximum(scores, 1 - scores)
 
-            return prediction, confidence
 
-        except Exception as e:
-            raise CustomException(e, sys)
+def customer_profile(contract, payment, internet, security, support):
+    # Only the absence of internet is selected for the other add-ons.
+    addon = "No"
+    if internet == "No":
+        security = support = addon = "No internet service"
+    return CustomData(
+        gender="Female", Partner="No", Dependents="No", PhoneService="Yes",
+        MultipleLines="No", InternetService=internet, OnlineSecurity=security,
+        OnlineBackup=addon, DeviceProtection=addon, TechSupport=support,
+        StreamingTV=addon, StreamingMovies=addon, Contract=contract,
+        PaperlessBilling="Yes", PaymentMethod=payment, tenure=0,
+        MonthlyCharges=0.0, TotalCharges=0.0,
+    ).get_data_as_data_frame()
 
 class CustomData:
     def __init__(
@@ -79,29 +82,4 @@ class CustomData:
         self.TotalCharges = TotalCharges
 
     def get_data_as_data_frame(self):
-        try:
-            custom_data_input_dict = {
-                "gender": [self.gender],
-                "Partner": [self.Partner],
-                "Dependents": [self.Dependents],
-                "PhoneService": [self.PhoneService],
-                "MultipleLines": [self.MultipleLines],
-                "InternetService": [self.InternetService],
-                "OnlineSecurity": [self.OnlineSecurity],
-                "OnlineBackup": [self.OnlineBackup],
-                "DeviceProtection": [self.DeviceProtection],
-                "TechSupport": [self.TechSupport],
-                "StreamingTV": [self.StreamingTV],
-                "StreamingMovies": [self.StreamingMovies],
-                "Contract": [self.Contract],
-                "PaperlessBilling": [self.PaperlessBilling],
-                "PaymentMethod": [self.PaymentMethod],
-                "tenure": [self.tenure],
-                "MonthlyCharges": [self.MonthlyCharges],
-                "TotalCharges": [self.TotalCharges],
-            }
-
-            return pd.DataFrame(custom_data_input_dict)
-
-        except Exception as e:
-            raise CustomException(e, sys)
+        return pd.DataFrame([vars(self)])
